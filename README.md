@@ -204,7 +204,7 @@ endpoint DNS SANs and the relevant IP SANs.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `omni_version` | `v1.13.3` | Pinned Omni image tag. Review the release notes before changing it. |
+| `omni_version` | `v1.14.1` | Pinned Omni image tag. Review the release notes before changing it. |
 | `omni_dex_version` | `v2.46.1` | Pinned Dex image tag |
 | `omni_endpoint` | `omni.internal` | Omni API and UI DNS name |
 | `omni_auth_endpoint` | `auth.internal` | Dex issuer DNS name |

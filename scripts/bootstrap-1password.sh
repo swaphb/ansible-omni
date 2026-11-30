@@ -80,7 +80,7 @@ oidc_client_secret = secrets.token_hex(32)
 
 values = {
     "omni_install_docker": True,
-    "omni_version": "v1.13.3",
+    "omni_version": "v1.14.1",
     "omni_dex_version": "v2.46.1",
     "omni_base_dir": "/opt/omni",
     "omni_endpoint": "omni.internal",

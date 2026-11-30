@@ -6,7 +6,7 @@ omni_private_ip: 192.0.2.10
 omni_admin_email: admin@omni.internal
 # Keep these pins synchronized with the matching README entries. The scheduled
 # Gitea Action proposes release updates in a reviewable pull request.
-omni_version: v1.13.3
+omni_version: v1.14.1
 omni_dex_version: v2.46.1
 
 # Store these with ansible-vault; do not commit real values.

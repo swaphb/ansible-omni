@@ -1,6 +1,6 @@
 ---
 omni_install_docker: true
-omni_version: v1.13.3
+omni_version: v1.14.1
 omni_dex_version: v2.46.1
 omni_base_dir: /opt/omni
 omni_endpoint: omni.internal
