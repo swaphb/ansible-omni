@@ -24,6 +24,11 @@
       "strip_leading_v": true,
       "discovery": "tags",
       "variable": "omni_pangolin_cli_version"
+    },
+    "arcane_agent": {
+      "github_repository": "getarcaneapp/arcane",
+      "tag_prefix": "v",
+      "variable": "omni_arcane_agent_version"
     }
   }
 }

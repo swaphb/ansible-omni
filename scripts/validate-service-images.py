@@ -37,6 +37,7 @@ def main() -> int:
         f"ghcr.io/dexidp/dex:{value('omni_dex_version')}",
         f"docker.io/fosrl/newt:{value('omni_newt_version')}",
         f"docker.io/fosrl/pangolin-cli:{value('omni_pangolin_cli_version')}",
+        f"ghcr.io/getarcaneapp/agent:{value('omni_arcane_agent_version')}",
     )
     for image in images:
         run("docker", "pull", image)
