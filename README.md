@@ -22,6 +22,7 @@ and automates that setup with Ansible and Docker Compose.
 - Persistent directories under `/opt/omni/data`
 - Embedded etcd by default, or external etcd through variables
 - A startup health check against the Omni UI
+- Optionally, an Arcane Remote Agent behind its own Pangolin machine client
 
 The role keeps existing PKI and the GPG encryption key on later runs. Back
 them up. Losing `omni.asc` can make the datastore unrecoverable.
@@ -147,6 +148,12 @@ scripts/bootstrap-1password.sh --vault "Infrastructure" --item "ansible-omni"
 cp group_vars/omni.1password.yml.example group_vars/omni.1password.yml
 ```
 
+The Arcane agent fields (`omni_arcane_agent_*`) were added after the first item
+layout. `render-1password-group-vars.sh` treats them as optional so existing
+items keep rendering; absent fields fall back to role defaults. New items
+include them, with the token and Pangolin client secret concealed. Store
+`omni_arcane_agent_extra_env` as a JSON object such as `{}`.
+
 Dex is the default OIDC mode. For Pocket ID, initialize the item with the
 matching mode; the generated `omni_oidc_client_secret` is suitable for the
 Omni client that the optional Pocket ID bootstrap creates. Enter the existing
@@ -221,13 +228,16 @@ endpoint DNS SANs and the relevant IP SANs.
 | `omni_newt_source_commit` | `745110e…c8e33d` | Exact Newt 1.20.1 source revision used by the HTTP/2 derivative |
 | `omni_pangolin_subnet_router_enabled` | `false` | Run a Pangolin machine client as a subnet router on the Omni host |
 | `omni_pangolin_machine_*` | empty | Pangolin machine-client endpoint, ID, and secret for the subnet router |
+| `omni_arcane_agent_enabled` | `false` | Run an Arcane Remote Agent and its Pangolin machine-client sidecar |
+| `omni_arcane_agent_version` | `v3.1.1` | Pinned `ghcr.io/getarcaneapp/agent` image tag |
+| `omni_arcane_agent_*` | see below | Manager URL, enrollment token, transport, and Pangolin client settings for the agent |
 | `omni_oidc_provider` | `dex` | Bundled Dex, or an external Pocket ID server |
 
 ### Automated service updates
 
 `.gitea/workflows/service-updates.yml` runs every Monday at 03:23 UTC and can
 also be started manually from Gitea Actions. It discovers the newest stable
-Omni, Dex, Newt, and Pangolin CLI releases, updates their pinned values and all
+Omni, Dex, Newt, Pangolin CLI, and Arcane agent releases, updates their pinned values and all
 documented/default-value mirrors, validates the supported Compose variants,
 pulls every image, and opens or refreshes the workflow-owned
 `automation/service-updates` pull request. Review and merge that PR normally;
@@ -366,6 +376,7 @@ The supported network paths are documented as standalone Mermaid diagrams:
 | Direct host exposure (Dex or Pocket ID) | [Direct exposure](docs/networking/direct-exposure.md) |
 | Newt site with public HTTPS and raw machine resources | [Newt site and public resources](docs/networking/newt-site-and-public-resources.md) |
 | Newt site with private resources consumed through the Pangolin CLI subnet router | [Newt site and private resources](docs/networking/newt-private-resources.md) |
+| Arcane Remote Agent reaching an Arcane Manager through Pangolin | [Arcane Remote Agent](docs/networking/arcane-agent.md) |
 
 Set `omni_newt_enabled` to true to run a Newt connector alongside Omni. The
 role then makes these changes:
@@ -501,6 +512,79 @@ sudo docker port dex        # expected: no output
 sudo docker logs omni-newt
 ```
 
+## Optional Arcane Remote Agent
+
+Set `omni_arcane_agent_enabled: true` to add an
+[Arcane](https://getarcane.app) Remote Agent to the Omni Compose project so an
+existing Arcane Manager can manage the Docker host that runs Omni. This works
+with every Dex or Pocket ID, Direct or Newt combination, and alongside the
+subnet router.
+
+The role adds two services:
+
+- `pangolin-client-arcane` (container `omni-arcane-agent-pangolin`) runs the
+  pinned Pangolin CLI (`omni_pangolin_cli_version`) with `NET_ADMIN`,
+  `/dev/net/tun`, and DNS override, on its own bridge network
+  (`omni_arcane_agent_network_name`).
+- `arcane-agent` (container `arcane-agent`) uses
+  `network_mode: "service:pangolin-client-arcane"`, so all Manager traffic
+  goes through that tunnel. It publishes no ports. State lives in the
+  `arcane-agent-data` named volume.
+
+The agent has its own Pangolin machine client identity. Do not reuse the
+credentials of the subnet router (`omni_pangolin_machine_*`) or the Newt site.
+
+```yaml
+omni_arcane_agent_enabled: true
+omni_arcane_agent_manager_api_url: https://arcane.internal
+omni_arcane_agent_token: "{{ vault_omni_arcane_agent_token }}"
+omni_arcane_agent_pangolin_endpoint: https://pangolin.example.com
+omni_arcane_agent_pangolin_client_id: agent-machine-client-id
+omni_arcane_agent_pangolin_client_secret: "{{ vault_omni_arcane_agent_pangolin_client_secret }}"
+```
+
+In Pangolin, create a Machine Client for the agent and grant it access to the
+Arcane Manager. The Manager must be published as a Pangolin private resource
+that this client can reach; `omni_arcane_agent_manager_api_url` must use the
+resource's alias or address, which resolves through the sidecar's overridden
+DNS. In Arcane, create an environment for the agent and use its enrollment
+token (`arc_etkn_...`) or agent API key (`arc_...`) as `omni_arcane_agent_token`.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `omni_arcane_agent_enabled` | `false` | Enable the agent and its sidecar |
+| `omni_arcane_agent_version` | `v3.1.1` | Pinned agent image tag |
+| `omni_arcane_agent_manager_api_url` | empty | Manager API URL reachable through Pangolin (required) |
+| `omni_arcane_agent_token` | empty | Enrollment token or agent API key (required, sensitive) |
+| `omni_arcane_agent_transport` | `auto` | `auto`, `websocket`, or `grpc` |
+| `omni_arcane_agent_lxc_mode` | `false` | Proxmox LXC: adds `pid: host` and mounts `/proc` |
+| `omni_arcane_agent_extra_env` | `{}` | Extra environment variables for the agent |
+| `omni_arcane_agent_network_name` | `omni-arcane-agent` | Docker bridge network for the sidecar; must differ from `omni_newt_network_name` |
+| `omni_arcane_agent_pangolin_endpoint` | empty | Pangolin server URL (required) |
+| `omni_arcane_agent_pangolin_client_id` | empty | Machine client ID (required) |
+| `omni_arcane_agent_pangolin_client_secret` | empty | Machine client secret (required, sensitive) |
+| `omni_arcane_agent_pangolin_override_dns` | `true` | Let the client resolve Pangolin private-resource names |
+| `omni_arcane_agent_pangolin_upstream_dns` | empty | Optional upstream resolver |
+| `omni_arcane_agent_pangolin_match_domains` | empty | Optional domains routed to Pangolin DNS |
+| `omni_arcane_agent_pangolin_tunnel_dns` | `false` | Send DNS queries through the tunnel |
+
+Security notes:
+
+- **The agent mounts `/var/run/docker.sock`.** Anyone who controls the Arcane
+  Manager or the enrollment token can run arbitrary containers on the Omni
+  host, which is effectively root. Enable this only for a Manager you trust
+  and protect both secrets (keep them in Ansible Vault or 1Password).
+- The token and Pangolin client secret are rendered into the root-only
+  `compose.yml` (mode `0600`); the tasks that handle them use `no_log`.
+- Pangolin CLI sidecars need `/dev/net/tun`; on Proxmox LXC pass it through
+  as described for the Omni container.
+- The role waits for `arcane-agent` to stay running without restarting. It
+  does not verify enrollment; confirm the environment shows online in Arcane
+  and check `docker logs arcane-agent` and `docker logs omni-arcane-agent-pangolin`.
+
+Disabling the flag and rerunning removes both services through
+`--remove-orphans`; the `arcane-agent-data` volume is kept.
+
 ## External etcd
 
 Use embedded etcd with one Omni process. For high availability, run external
@@ -543,6 +627,7 @@ Back up at least these paths:
 - `/opt/omni/data/etcd`
 - `/opt/omni/data/sqlite`
 - `/opt/omni/secrets/omni.asc`
+- the `arcane-agent-data` Docker volume, when the Arcane agent is enabled
 - `/opt/omni/pki`, in particular `ca-key.pem` and `server-key.pem`
 - the vaulted inventory variables and the vault password
 
