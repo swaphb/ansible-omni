@@ -1,0 +1,44 @@
+name: Validate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install validation dependencies
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends python3-venv
+          python3 -m venv /tmp/ansible-omni-validation
+          /tmp/ansible-omni-validation/bin/pip install --disable-pip-version-check \
+            ansible-core==2.19.0 Jinja2==3.1.6 PyYAML==6.0.2
+
+      - name: Check shell helper syntax and help output
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+            # Some helpers print usage and exit 2 for --help, so check the
+            # output instead of the exit status.
+            output="$(bash "$script" --help 2>&1 || true)"
+            case "$output" in
+              *[Uu]sage*) ;;
+              *) echo "$script --help did not print usage" >&2; exit 1 ;;
+            esac
+          done
+
+      - name: Validate YAML, Ansible syntax, and Compose variants
+        run: /tmp/ansible-omni-validation/bin/python scripts/validate-compose-variants.py
