@@ -58,6 +58,18 @@ names = (
     "omni_embedded_etcd omni_etcd_endpoints "
     "omni_external_etcd_ca omni_external_etcd_client_cert omni_external_etcd_client_key"
 ).split()
+# Arcane Remote Agent fields were added after the first item layout. Items
+# created earlier may lack them; the role defaults apply to absent fields.
+optional = (
+    "omni_arcane_agent_enabled omni_arcane_agent_version "
+    "omni_arcane_agent_manager_api_url omni_arcane_agent_token "
+    "omni_arcane_agent_transport omni_arcane_agent_lxc_mode omni_arcane_agent_extra_env "
+    "omni_arcane_agent_network_name omni_arcane_agent_pangolin_endpoint "
+    "omni_arcane_agent_pangolin_client_id omni_arcane_agent_pangolin_client_secret "
+    "omni_arcane_agent_pangolin_override_dns omni_arcane_agent_pangolin_upstream_dns "
+    "omni_arcane_agent_pangolin_match_domains omni_arcane_agent_pangolin_tunnel_dns"
+).split()
+names += [name for name in optional if name in values]
 missing = [name for name in names if name not in values]
 if missing:
     raise SystemExit("1Password item is missing fields: " + ", ".join(missing))
@@ -66,9 +78,11 @@ bools = {
     "omni_install_docker", "omni_pocketid_bootstrap", "omni_pocketid_skip_consent",
     "omni_add_host_entries", "omni_newt_enabled", "omni_newt_http2_enabled",
     "omni_pangolin_subnet_router_enabled", "omni_embedded_etcd",
+    "omni_arcane_agent_enabled", "omni_arcane_agent_lxc_mode",
+    "omni_arcane_agent_pangolin_override_dns", "omni_arcane_agent_pangolin_tunnel_dns",
 }
 result = {name: values[name] for name in names}
-for name in bools:
+for name in sorted(bools & result.keys()):
     value = str(result[name]).lower()
     if value not in {"true", "false"}:
         raise SystemExit(f"{name} must be true or false in 1Password")
@@ -76,10 +90,14 @@ for name in bools:
 try:
     result["omni_cert_valid_days"] = int(result["omni_cert_valid_days"])
     result["omni_etcd_endpoints"] = json.loads(result["omni_etcd_endpoints"])
+    if "omni_arcane_agent_extra_env" in result:
+        result["omni_arcane_agent_extra_env"] = json.loads(result["omni_arcane_agent_extra_env"] or "{}")
 except (TypeError, ValueError, json.JSONDecodeError) as exc:
     raise SystemExit("omni_cert_valid_days must be an integer and omni_etcd_endpoints must be JSON, for example []") from exc
 if not isinstance(result["omni_etcd_endpoints"], list):
     raise SystemExit("omni_etcd_endpoints must be a JSON list")
+if not isinstance(result.get("omni_arcane_agent_extra_env", {}), dict):
+    raise SystemExit("omni_arcane_agent_extra_env must be a JSON object")
 
 json.dump(result, sys.stdout, indent=2)
 sys.stdout.write("\n")

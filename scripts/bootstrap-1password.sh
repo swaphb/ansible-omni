@@ -118,6 +118,21 @@ values = {
     "omni_pangolin_machine_endpoint": "",
     "omni_pangolin_machine_id": "",
     "omni_pangolin_machine_secret": "",
+    "omni_arcane_agent_enabled": False,
+    "omni_arcane_agent_version": "v3.1.1",
+    "omni_arcane_agent_manager_api_url": "",
+    "omni_arcane_agent_token": "",
+    "omni_arcane_agent_transport": "auto",
+    "omni_arcane_agent_lxc_mode": False,
+    "omni_arcane_agent_extra_env": "{}",
+    "omni_arcane_agent_network_name": "omni-arcane-agent",
+    "omni_arcane_agent_pangolin_endpoint": "",
+    "omni_arcane_agent_pangolin_client_id": "",
+    "omni_arcane_agent_pangolin_client_secret": "",
+    "omni_arcane_agent_pangolin_override_dns": True,
+    "omni_arcane_agent_pangolin_upstream_dns": "",
+    "omni_arcane_agent_pangolin_match_domains": "",
+    "omni_arcane_agent_pangolin_tunnel_dns": False,
     "omni_embedded_etcd": True,
     "omni_etcd_endpoints": "[]",
     "omni_external_etcd_ca": "",
@@ -130,6 +145,8 @@ concealed = {
     "omni_pocketid_api_key",
     "omni_newt_secret",
     "omni_pangolin_machine_secret",
+    "omni_arcane_agent_token",
+    "omni_arcane_agent_pangolin_client_secret",
     "omni_external_etcd_client_key",
 }
 
@@ -149,5 +166,5 @@ PY
 
 echo "Created '$item_title' in '$vault_name'."
 echo "Generated omni_admin_password and omni_oidc_client_secret in the item."
-echo "Paste existing Pocket ID, Pangolin/Newt, or external-etcd credentials into their empty fields as needed."
+echo "Paste existing Pocket ID, Pangolin/Newt, Arcane agent, or external-etcd credentials into their empty fields as needed."
 echo "Next: copy group_vars/omni.1password.yml.example to group_vars/omni.yml and replace <vault> and <item>."
