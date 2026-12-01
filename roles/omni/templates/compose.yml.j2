@@ -129,12 +129,89 @@ services:
     command: ["--subnet-router"]
 {% endif %}
 
+{% endif %}
+{% if omni_arcane_agent_enabled %}
+  pangolin-client-arcane:
+    image: docker.io/fosrl/pangolin-cli:{{ omni_pangolin_cli_version }}
+    container_name: omni-arcane-agent-pangolin
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    command:
+      - "--override-dns={{ 'true' if omni_arcane_agent_pangolin_override_dns else 'false' }}"
+{% if omni_arcane_agent_pangolin_upstream_dns | string | length > 0 %}
+      - "--upstream-dns={{ omni_arcane_agent_pangolin_upstream_dns }}"
+{% endif %}
+{% if omni_arcane_agent_pangolin_match_domains | string | length > 0 %}
+      - "--match-domains={{ omni_arcane_agent_pangolin_match_domains }}"
+{% endif %}
+{% if omni_arcane_agent_pangolin_tunnel_dns %}
+      - "--tunnel-dns=true"
+{% endif %}
+    networks:
+      - omni-arcane-agent
+    environment:
+      PANGOLIN_ENDPOINT: {{ omni_arcane_agent_pangolin_endpoint | to_json }}
+      CLIENT_ID: {{ omni_arcane_agent_pangolin_client_id | to_json }}
+      CLIENT_SECRET: {{ (omni_arcane_agent_pangolin_client_secret | replace('$', '$$')) | to_json }}
+      PANGOLIN_OVERRIDE_DNS: {{ ('true' if omni_arcane_agent_pangolin_override_dns else 'false') | to_json }}
+{% if omni_arcane_agent_pangolin_upstream_dns | string | length > 0 %}
+      PANGOLIN_UPSTREAM_DNS: {{ (omni_arcane_agent_pangolin_upstream_dns | string) | to_json }}
+{% endif %}
+{% if omni_arcane_agent_pangolin_match_domains | string | length > 0 %}
+      PANGOLIN_MATCH_DOMAINS: {{ (omni_arcane_agent_pangolin_match_domains | string) | to_json }}
+{% endif %}
+{% if omni_arcane_agent_pangolin_tunnel_dns %}
+      PANGOLIN_TUNNEL_DNS: "true"
+{% endif %}
+
+  arcane-agent:
+    image: ghcr.io/getarcaneapp/agent:{{ omni_arcane_agent_version }}
+    container_name: arcane-agent
+    restart: unless-stopped
+    network_mode: "service:pangolin-client-arcane"
+    depends_on:
+      - pangolin-client-arcane
+{% if omni_arcane_agent_lxc_mode %}
+    pid: host
+{% endif %}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - arcane-agent-data:/app/data
+{% if omni_arcane_agent_lxc_mode %}
+      - /proc:/proc
+{% endif %}
+    environment:
+      ARCANE_AGENT: "true"
+      ARCANE_AGENT_TRANSPORT: {{ omni_arcane_agent_transport | to_json }}
+      ARCANE_AGENT_TOKEN: {{ (omni_arcane_agent_token | replace('$', '$$')) | to_json }}
+      ARCANE_MANAGER_API_URL: {{ omni_arcane_agent_manager_api_url | to_json }}
+{% for key, value in omni_arcane_agent_extra_env | dictsort %}
+      {{ key }}: {{ (value | string | replace('$', '$$')) | to_json }}
+{% endfor %}
+
+{% endif %}
+{% if omni_newt_enabled %}
 secrets:
   newt-config:
     file: ./secrets/newt-config.json
 
+{% endif %}
+{% if omni_newt_enabled or omni_arcane_agent_enabled %}
 networks:
+{% if omni_newt_enabled %}
   omni-newt:
     name: {{ omni_newt_network_name }}
     driver: bridge
+{% endif %}
+{% if omni_arcane_agent_enabled %}
+  omni-arcane-agent:
+    name: {{ omni_arcane_agent_network_name }}
+    driver: bridge
+{% endif %}
+{% endif %}
+{% if omni_arcane_agent_enabled %}
+
+volumes:
+  arcane-agent-data:
 {% endif %}

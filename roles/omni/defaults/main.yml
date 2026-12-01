@@ -47,6 +47,30 @@ omni_pangolin_cli_version: "0.23.0"
 omni_pangolin_machine_endpoint: ""
 omni_pangolin_machine_id: ""
 omni_pangolin_machine_secret: ""
+
+# Optional Arcane Remote Agent. The agent shares the network namespace of its
+# own Pangolin machine-client sidecar (a separate identity from the subnet
+# router above) so it can reach an Arcane Manager that is published as a
+# Pangolin private resource. No ports are published. The agent mounts
+# /var/run/docker.sock, which is effectively root on the Omni host.
+omni_arcane_agent_enabled: false
+omni_arcane_agent_version: v3.1.1
+omni_arcane_agent_manager_api_url: ""
+omni_arcane_agent_token: ""
+# auto, websocket, or grpc
+omni_arcane_agent_transport: auto
+# true for Proxmox LXC: sets pid: host and mounts /proc
+omni_arcane_agent_lxc_mode: false
+omni_arcane_agent_extra_env: {}
+omni_arcane_agent_network_name: omni-arcane-agent
+omni_arcane_agent_pangolin_endpoint: ""
+omni_arcane_agent_pangolin_client_id: ""
+omni_arcane_agent_pangolin_client_secret: ""
+omni_arcane_agent_pangolin_override_dns: true
+omni_arcane_agent_pangolin_upstream_dns: ""
+omni_arcane_agent_pangolin_match_domains: ""
+omni_arcane_agent_pangolin_tunnel_dns: false
+
 # Embedded is the supported single-instance default. For external etcd, set
 # this false, provide endpoints and place the three client files as documented.
 omni_embedded_etcd: true

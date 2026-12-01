@@ -22,6 +22,16 @@
       - not omni_pangolin_subnet_router_enabled or omni_pangolin_machine_endpoint | length > 0
       - not omni_pangolin_subnet_router_enabled or omni_pangolin_machine_id | length > 0
       - not omni_pangolin_subnet_router_enabled or omni_pangolin_machine_secret | length > 0
+      - omni_arcane_agent_enabled is boolean
+      - omni_arcane_agent_lxc_mode is boolean
+      - omni_arcane_agent_transport in ['auto', 'websocket', 'grpc']
+      - omni_arcane_agent_extra_env is mapping
+      - not omni_arcane_agent_enabled or omni_arcane_agent_manager_api_url | length > 0
+      - not omni_arcane_agent_enabled or omni_arcane_agent_token | length > 0
+      - not omni_arcane_agent_enabled or omni_arcane_agent_pangolin_endpoint | length > 0
+      - not omni_arcane_agent_enabled or omni_arcane_agent_pangolin_client_id | length > 0
+      - not omni_arcane_agent_enabled or omni_arcane_agent_pangolin_client_secret | length > 0
+      - omni_arcane_agent_network_name != omni_newt_network_name
     fail_msg: Review the required variables in group_vars/omni.yml.example.
 
 - name: Require a supported OS when installing Docker
@@ -67,6 +77,14 @@
   ansible.builtin.assert:
     that: omni_tun.stat.exists
     fail_msg: /dev/net/tun is required for SideroLink/WireGuard. Enable the TUN kernel device on the host.
+
+- name: Require TUN support for the Arcane Remote Agent Pangolin client
+  ansible.builtin.assert:
+    that: omni_tun.stat.exists
+    fail_msg: >-
+      /dev/net/tun is required when omni_arcane_agent_enabled is true.
+      On Proxmox LXC, pass it through with: pct set <CTID> --dev0 /dev/net/tun
+  when: omni_arcane_agent_enabled
 
 - name: Create Omni directories
   ansible.builtin.file:
@@ -380,3 +398,50 @@
   retries: 30
   delay: 5
   until: omni_health.status == 200
+
+- name: Flush handlers before verifying the Arcane Remote Agent
+  ansible.builtin.meta: flush_handlers
+  when: omni_arcane_agent_enabled
+
+- name: Wait for the Arcane Remote Agent container to start running
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{.State.Status}} {{.State.Restarting}} {{.State.StartedAt}}' }}"
+      - arcane-agent
+  register: omni_arcane_agent_state_initial
+  changed_when: false
+  retries: 15
+  delay: 2
+  until: omni_arcane_agent_state_initial.stdout is match('^running false ')
+  when: omni_arcane_agent_enabled and not ansible_check_mode
+
+- name: Wait briefly to verify the Arcane Remote Agent stays running
+  ansible.builtin.pause:
+    seconds: 5
+  when: omni_arcane_agent_enabled and not ansible_check_mode
+
+- name: Confirm the Arcane Remote Agent container remains running
+  ansible.builtin.command:
+    argv:
+      - docker
+      - inspect
+      - --format
+      - "{{ '{{.State.Status}} {{.State.Restarting}} {{.State.StartedAt}}' }}"
+      - arcane-agent
+  register: omni_arcane_agent_state_final
+  changed_when: false
+  when: omni_arcane_agent_enabled and not ansible_check_mode
+
+- name: Assert the Arcane Remote Agent container is stable
+  ansible.builtin.assert:
+    that:
+      - omni_arcane_agent_state_final.stdout is match('^running false ')
+      - omni_arcane_agent_state_final.stdout | trim == omni_arcane_agent_state_initial.stdout | trim
+    fail_msg: >-
+      arcane-agent container did not remain running cleanly
+      (initial: '{{ omni_arcane_agent_state_initial.stdout | trim }}',
+      final: '{{ omni_arcane_agent_state_final.stdout | trim }}')
+  when: omni_arcane_agent_enabled and not ansible_check_mode

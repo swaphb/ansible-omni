@@ -47,6 +47,27 @@ omni_pangolin_machine_endpoint: https://pangolin.example.com
 omni_pangolin_machine_id: ""
 omni_pangolin_machine_secret: ""
 
+# Optional: Arcane Remote Agent reaching an Arcane Manager over Pangolin private
+# networking. It uses its own Pangolin machine client (separate from the subnet
+# router above); grant that client access to the Manager's private resource.
+# WARNING: the agent mounts /var/run/docker.sock, which is effectively root on
+# this host. See README before enabling it.
+omni_arcane_agent_enabled: false
+omni_arcane_agent_version: v3.1.1
+omni_arcane_agent_manager_api_url: https://arcane.internal
+omni_arcane_agent_token: ""
+omni_arcane_agent_transport: auto
+omni_arcane_agent_lxc_mode: false
+omni_arcane_agent_extra_env: {}
+omni_arcane_agent_network_name: omni-arcane-agent
+omni_arcane_agent_pangolin_endpoint: https://pangolin.example.com
+omni_arcane_agent_pangolin_client_id: ""
+omni_arcane_agent_pangolin_client_secret: ""
+omni_arcane_agent_pangolin_override_dns: true
+omni_arcane_agent_pangolin_upstream_dns: ""
+omni_arcane_agent_pangolin_match_domains: ""
+omni_arcane_agent_pangolin_tunnel_dns: false
+
 # Setting both values accepts Sidero's EULA non-interactively. Leave both empty
 # to accept it in the UI instead.
 omni_eula_name: ""
