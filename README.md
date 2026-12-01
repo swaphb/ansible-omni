@@ -256,6 +256,17 @@ full Docker validation then runs the focused Newt test and build. If that gate
 fails, the report records Newt as skipped while compatible updates for the
 other services can still be proposed.
 
+### Pull request validation
+
+`.gitea/workflows/validate.yml` runs on pull requests targeting `main`, on
+pushes to `main`, and on manual dispatch. It needs no secrets. It installs
+pinned `ansible-core`, Jinja2, and PyYAML in a virtual environment, runs
+`bash -n` and a `--help` check on every shell helper, then runs
+`scripts/validate-compose-variants.py`, which parses every tracked YAML file,
+runs `ansible-playbook --syntax-check site.yml`, and renders and checks each
+supported Compose variant. These are static checks only. They do not start
+containers or contact Pocket ID, Pangolin, Arcane, or Omni.
+
 ### Releases for merged pull requests
 
 `.gitea/workflows/release-on-main.yml` publishes a sequentially versioned
@@ -581,6 +592,21 @@ Security notes:
 - The role waits for `arcane-agent` to stay running without restarting. It
   does not verify enrollment; confirm the environment shows online in Arcane
   and check `docker logs arcane-agent` and `docker logs omni-arcane-agent-pangolin`.
+- A Docker socket proxy is not a substitute for trusting the Manager. See
+  [Docker socket access](docs/networking/arcane-agent.md#docker-socket-access).
+
+Pre-production smoke test: the repository's static checks render and
+syntax-check the Compose project but do not exercise Pangolin, Arcane, or the
+tunnel. Before relying on the agent, confirm each item on a real host:
+
+1. The private Manager hostname resolves through the sidecar's DNS override.
+2. The environment shows online in Arcane.
+3. Enrollment works with the configured token.
+4. Restarting `pangolin-client-arcane` makes the agent reconnect and the
+   environment return to online.
+
+The commands are in
+[Smoke test before production](docs/networking/arcane-agent.md#smoke-test-before-production).
 
 Disabling the flag and rerunning removes both services through
 `--remove-orphans`; the `arcane-agent-data` volume is kept.
