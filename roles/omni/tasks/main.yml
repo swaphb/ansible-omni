@@ -23,6 +23,8 @@
       - not omni_pangolin_subnet_router_enabled or omni_pangolin_machine_id | length > 0
       - not omni_pangolin_subnet_router_enabled or omni_pangolin_machine_secret | length > 0
     fail_msg: Review the required variables in group_vars/omni.yml.example.
+  tags:
+    - validate
 
 - name: Require a supported OS when installing Docker
   ansible.builtin.assert:
