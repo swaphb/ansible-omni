@@ -157,12 +157,16 @@ def update_newt_pin(old_tag: str, new_tag: str, old_commit: str, new_commit: str
     new_short = f"{new_commit[:7]}…{new_commit[-6:]}"
     replace_exact(README, old_short, new_short)
     compatibility = NEWT_COMPATIBILITY.read_text()
-    compatibility = re.sub(
-        rf'^(\s*)"{re.escape(old_tag)}": "{re.escape(old_commit)}"$',
-        rf'\1"{new_tag}": "{new_commit}"',
-        compatibility,
-        flags=re.MULTILINE,
-    )
+    entry_pattern = rf'^(\s*)"{re.escape(new_tag)}":\s*"[^"]*"$'
+    if re.search(entry_pattern, compatibility, flags=re.MULTILINE):
+        compatibility = re.sub(
+            entry_pattern,
+            rf'\1"{new_tag}": "{new_commit}"',
+            compatibility,
+            flags=re.MULTILINE,
+        )
+    else:
+        compatibility = compatibility.rstrip("\n") + f'\n  "{new_tag}": "{new_commit}"\n'
     NEWT_COMPATIBILITY.write_text(compatibility)
 
 
