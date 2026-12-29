@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -11,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.request import urlopen
+from urllib.error import URLError
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -44,12 +47,65 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def validate_variant(name: str, values: dict[str, object]) -> None:
+def load_omni_cli_flags(version: str) -> set[str]:
+    """Read the CLI flag definitions from the pinned Omni release schema."""
+    require(bool(re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version)),
+            "Omni CLI schema validation requires a stable version tag")
+    url = (
+        f"https://raw.githubusercontent.com/siderolabs/omni/{version}/"
+        "internal/pkg/config/schema.json"
+    )
+    try:
+        with urlopen(url, timeout=20) as response:
+            schema = json.load(response)
+    except (URLError, OSError, ValueError) as error:
+        raise RuntimeError(f"could not read Omni {version} CLI schema: {error}") from error
+
+    flags: set[str] = set()
+
+    def collect(node: object) -> None:
+        if isinstance(node, dict):
+            flag = node.get("x-cli-flag")
+            if isinstance(flag, str):
+                flags.add(f"--{flag}")
+            for child in node.values():
+                collect(child)
+        elif isinstance(node, list):
+            for child in node:
+                collect(child)
+
+    collect(schema)
+    require(bool(flags), f"Omni {version}: no CLI flags found in schema")
+    return flags
+
+
+def validate_variant(
+    name: str, values: dict[str, object], cli_flags: set[str] | None = None,
+) -> None:
     compose = render(values)
     services = compose.get("services", {})
     is_newt = bool(values.get("omni_newt_enabled"))
     is_pocketid = values.get("omni_oidc_provider") == "pocketid"
     require("omni" in services, f"{name}: Omni service is missing")
+    command = services["omni"]["command"]
+    flags = [arg.split("=", 1)[0] for arg in command]
+    if cli_flags is not None:
+        unknown = sorted(set(flags) - cli_flags)
+        require(not unknown, f"{name}: unsupported Omni CLI flags: {', '.join(unknown)}")
+    require(
+        "--siderolink-api-advertised-url" not in flags,
+        f"{name}: removed SideroLink API flag is present",
+    )
+    require(
+        flags.count("--machine-api-advertised-url") == 1,
+        f"{name}: expected exactly one machine API URL flag",
+    )
+    defaults = yaml.safe_load((ROOT / "roles/omni/defaults/main.yml").read_text())
+    endpoint = values.get("omni_endpoint", defaults["omni_endpoint"])
+    require(
+        f"--machine-api-advertised-url=https://{endpoint}:8090/" in command,
+        f"{name}: incorrect machine API advertised URL",
+    )
     require(("dex" in services) != is_pocketid, f"{name}: incorrect Dex service presence")
     if is_newt:
         require("ports" not in services["omni"], f"{name}: Newt Omni must not publish ports")
@@ -194,6 +250,14 @@ def validate_newt_http2_assertions(ansible: Path, environment: dict[str, str]) -
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check-cli-schema", action="store_true",
+        help="check rendered Omni flags against the pinned release schema",
+    )
+    args = parser.parse_args()
+    defaults = yaml.safe_load((ROOT / "roles/omni/defaults/main.yml").read_text())
+    cli_flags = load_omni_cli_flags(str(defaults["omni_version"])) if args.check_cli_schema else None
     for path_text in subprocess.check_output(
         ["git", "ls-files", "*.yml", "*.yaml"], cwd=ROOT, text=True
     ).splitlines():
@@ -236,7 +300,7 @@ def main() -> int:
         },
     }
     for name, values in variants.items():
-        validate_variant(name, values)
+        validate_variant(name, values, cli_flags)
     assertion_cases = validate_newt_http2_assertions(ansible, environment)
     print(f"validated {len(variants)} Compose variants and {assertion_cases} role assertion cases")
     return 0

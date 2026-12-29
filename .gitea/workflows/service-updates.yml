@@ -33,7 +33,7 @@ jobs:
             --apply --report /tmp/service-update-report.json
 
       - name: Validate rendered deployment configurations
-        run: /tmp/ansible-omni-validation/bin/python scripts/validate-compose-variants.py
+        run: /tmp/ansible-omni-validation/bin/python scripts/validate-compose-variants.py --check-cli-schema
 
       - name: Validate pinned images and the Newt derivative
         run: /tmp/ansible-omni-validation/bin/python scripts/validate-service-images.py

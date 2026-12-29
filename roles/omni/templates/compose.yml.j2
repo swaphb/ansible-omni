@@ -62,7 +62,7 @@ services:
       - --bind-addr=0.0.0.0:443
       - --k8s-proxy-bind-addr=0.0.0.0:8100
       - --advertised-api-url=https://{{ omni_endpoint }}/
-      - --siderolink-api-advertised-url=https://{{ omni_endpoint }}:8090/
+      - --machine-api-advertised-url=https://{{ omni_endpoint }}:8090/
       - --siderolink-wireguard-advertised-addr={{ omni_advertised_ip }}:50180
       - --advertised-kubernetes-proxy-url=https://{{ omni_endpoint }}:8100/
 {% if not omni_embedded_etcd %}
